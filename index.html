@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0f1c">
+<title>Мем-маска</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext x='16' y='25' font-size='24' text-anchor='middle'%3E%F0%9F%98%8E%3C/text%3E%3C/svg%3E">
+<style>
+  :root { --bg: #0e0f1c; --card: #181a2e; --card2: #22253f; --line: #30345a; --text: #eeedf8; --muted: #9b9dc2; --accent: #ff7aa5; --ok: #3ddc97; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  button:disabled { opacity: .45; cursor: default; }
+  [hidden] { display: none !important; }
+
+  #mm-start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px;
+    background: radial-gradient(110% 80% at 50% 0%, #3a1838 0%, var(--bg) 65%); z-index: 20; }
+  #mm-start .box { max-width: 420px; text-align: center; }
+  #mm-start .logo { font-size: 64px; line-height: 1; margin-bottom: 14px; }
+  #mm-start h1 { font-size: 30px; margin: 0 0 12px; }
+  #mm-start p { color: var(--muted); line-height: 1.55; margin: 0 0 10px; }
+  .btn { display: block; width: 100%; padding: 15px 18px; border-radius: 14px; font-size: 17px; font-weight: 600; background: var(--accent); color: #2a0c1a; margin-top: 22px; }
+  #mm-status { min-height: 22px; margin-top: 14px; color: #ffc56b; font-size: 14px; }
+  .small { font-size: 13px; color: #7e80a6 !important; margin-top: 16px !important; }
+
+  #mm-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; }
+  #mm-video { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+  #mm-chip { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px;
+    background: rgba(14,15,28,.72); font-size: 15px; font-weight: 600; white-space: nowrap; backdrop-filter: blur(6px); }
+  #mm-hint { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 10px 18px; border-radius: 14px;
+    background: rgba(14,15,28,.72); color: var(--muted); font-size: 15px; text-align: center; }
+  .bar { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 10px; padding: 0 12px; flex-wrap: wrap; }
+  .bar button { padding: 12px 16px; border-radius: 14px; background: rgba(24,26,46,.85); font-size: 15px; font-weight: 600; backdrop-filter: blur(6px); }
+  .bar button.main { background: var(--accent); color: #2a0c1a; }
+  #mm-toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 9px 16px;
+    border-radius: 12px; background: rgba(14,15,28,.85); font-size: 14px; }
+
+  #mm-settings { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%); background: var(--card); z-index: 10; overflow: auto;
+    padding: 16px 16px 30px; box-shadow: -10px 0 40px rgba(0,0,0,.4); }
+  #mm-settings h2 { font-size: 20px; margin: 4px 0 4px; }
+  #mm-settings .top { display: flex; align-items: center; justify-content: space-between; position: sticky; top: -16px; background: var(--card); padding: 8px 0; z-index: 1; }
+  #mm-close { width: 40px; height: 40px; border-radius: 12px; background: var(--card2); font-size: 18px; }
+  .sub { color: var(--muted); font-size: 13.5px; line-height: 1.45; margin: 0 0 14px; }
+  .row { background: var(--card2); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+  .row.on { outline: 2px solid var(--accent); }
+  .row .head { display: flex; align-items: center; gap: 12px; }
+  .row img, .row canvas.thumb { width: 54px; height: 54px; border-radius: 12px; object-fit: contain; background: #12131f; flex: none; }
+  .row .name { font-weight: 600; font-size: 15px; }
+  .row .src { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .row .acts { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .row .acts button, .row .acts label.up { padding: 8px 10px; border-radius: 10px; background: var(--card); font-size: 13px; cursor: pointer; }
+  .row .acts input[type=file] { display: none; }
+  .sw { position: relative; width: 40px; height: 24px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; }
+  .sw span { position: absolute; inset: 0; background: #3a3d60; border-radius: 999px; transition: .15s; }
+  .sw span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .15s; }
+  .sw input:checked + span { background: var(--accent); }
+  .sw input:checked + span::after { left: 19px; }
+  .slider { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .slider .lab { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .slider input[type=range] { width: 100%; accent-color: var(--accent); }
+  .meter { position: relative; height: 6px; background: #12131f; border-radius: 999px; margin-top: 6px; overflow: visible; }
+  .meter i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); border-radius: 999px; }
+  .meter b { position: absolute; top: -3px; width: 2px; height: 12px; background: #fff; }
+  .group { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 18px 0 8px; }
+  #mm-debug { position: fixed; left: 8px; bottom: 70px; z-index: 30; font: 11px/1.35 monospace; color: #9f9; white-space: pre; background: rgba(0,0,0,.65);
+    padding: 6px 8px; border-radius: 8px; pointer-events: none; }
+  @media (max-width: 600px) {
+    #mm-settings { top: auto; height: 78vh; width: 100%; border-radius: 20px 20px 0 0; }
+    .bar button { padding: 11px 13px; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="mm-start">
+  <div class="box">
+    <div class="logo">😎</div>
+    <h1>Мем-маска</h1>
+    <p>Камера следит за лицом и руками и надевает на лицо мем-картинку. Улыбнулся, удивился, показал палец вверх или вниз или «уважение» предплечьем — маска меняется.</p>
+    <button class="btn" id="mm-btn-cam">Включить камеру</button>
+    <div id="mm-status"></div>
+    <p class="small">Видео обрабатывается прямо в браузере и никуда не отправляется. Картинки, которые ты загрузишь, хранятся только на этом устройстве.</p>
+  </div>
+</div>
+
+<video id="mm-video" playsinline muted autoplay></video>
+<canvas id="mm-canvas" hidden></canvas>
+<div id="mm-chip" hidden></div>
+<div id="mm-hint" hidden></div>
+<div id="mm-toast" hidden></div>
+<div class="bar" id="mm-bar" hidden>
+  <button class="main" id="mm-shot">📸 Снимок</button>
+  <button id="mm-recal">🙂 Калибровка</button>
+  <button id="mm-open">🖼 Маски</button>
+</div>
+
+<aside id="mm-settings" hidden>
+  <div class="top"><h2>Маски</h2><button id="mm-close" aria-label="Закрыть">✕</button></div>
+  <p class="sub">Сверху вниз — по важности: если сработали два триггера сразу, на лице будет тот, что выше. Лучше всего смотрятся PNG с прозрачным фоном.</p>
+  <div id="mm-rows"></div>
+  <div class="group">Положение маски</div>
+  <div class="row">
+    <div class="slider"><div class="lab"><span>Размер</span><span id="mm-size-v"></span></div><input type="range" id="mm-size" min="0.8" max="2.4" step="0.05"></div>
+    <div class="slider"><div class="lab"><span>Выше / ниже</span><span id="mm-off-v"></span></div><input type="range" id="mm-off" min="-0.6" max="0.6" step="0.02"></div>
+  </div>
+</aside>
+<div id="mm-debug" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   НАСТРОЙКИ
+   Картинки можно загрузить прямо на сайте (кнопка «Маски») — они сохранятся только на твоём устройстве.
+   А можно положить файлы в папку memes рядом с index.html — тогда их увидят все, кто откроет ссылку.
+   Загруженная на сайте картинка важнее файла из папки.
+   ===================================================================== */
+const CONFIG = {
+  files: {
+    default:   'memes/default.png',
+    thumbUp:   'memes/thumb-up.jpg',
+    thumbDown: 'memes/thumb-down.jpg',
+    hand:      'memes/respect.jpg',
+    surprise:  'memes/surprise.jpg',
+    smile:     'memes/smile.jpg',
+  },
+  maskSize: 1.35,       // размер маски относительно лица
+  maskOffsetY: -0.04,   // сдвиг вверх (минус) или вниз (плюс), в долях высоты лица
+};
+
+// Порядок — это важность: первый сработавший триггер сверху побеждает
+const TRIGGERS = [
+  { id: 'thumbUp',   name: 'Палец вверх',             emoji: '👍', color: '#3ddc97' },
+  { id: 'thumbDown', name: 'Палец вниз',              emoji: '👎', color: '#ff7a8a' },
+  { id: 'hand',      name: 'Уважение (предплечье)',   emoji: '💪', color: '#ffc56b' },
+  { id: 'surprise',  name: 'Удивление (брови вверх)', emoji: '😲', color: '#7cc6ff', thr: 0.25 },
+  { id: 'smile',     name: 'Улыбка',                  emoji: '😁', color: '#ffd36b', thr: 0.3 },
+];
+const DEFAULT = { id: 'default', name: 'Обычное лицо', emoji: '😐', color: '#b9b4d8' };
+const ALL = [DEFAULT, ...TRIGGERS];
+
+/* ---------- помощники ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const QS = new URLSearchParams(location.search);
+const DEBUG = QS.has('debug');
+
+/* ---------- сохранённые настройки ---------- */
+const prefs = (() => { try { return JSON.parse(localStorage.getItem('meme-mask-v1')) || {}; } catch (_) { return {}; } })();
+prefs.on = prefs.on || {}; prefs.thr = prefs.thr || {};
+if (prefs.size == null) prefs.size = CONFIG.maskSize;
+if (prefs.off == null) prefs.off = CONFIG.maskOffsetY;
+const savePrefs = () => { try { localStorage.setItem('meme-mask-v1', JSON.stringify(prefs)); } catch (_) {} };
+const isOn = id => prefs.on[id] !== false;
+const thrOf = t => prefs.thr[t.id] != null ? prefs.thr[t.id] : t.thr;
+
+/* =====================================================================
+   КАРТИНКИ: загруженные (IndexedDB) → файлы из папки memes → заглушка-смайлик
+   ===================================================================== */
+const DB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('meme-mask', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('images');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = (mode, fn) => open().then(db => new Promise((res, rej) => {
+    const t = db.transaction('images', mode), q = fn(t.objectStore('images'));
+    t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+  }));
+  return { get: k => tx('readonly', s => s.get(k)), put: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
+})();
+
+const masks = {};   // id → { img, src: 'upload' | 'repo' | 'emoji', url }
+function placeholder(t) {
+  const c = document.createElement('canvas'); c.width = c.height = 320;
+  const g = c.getContext('2d');
+  g.fillStyle = t.color; g.beginPath(); g.arc(160, 160, 150, 0, 7); g.fill();
+  g.font = '190px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(t.emoji, 160, 172);
+  return c;
+}
+const loadImg = url => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
+async function loadMask(t) {
+  const old = masks[t.id];
+  if (old && old.url) URL.revokeObjectURL(old.url);
+  let blob = null;
+  try { blob = await DB.get(t.id); } catch (_) {}
+  if (blob) { const url = URL.createObjectURL(blob), img = await loadImg(url); if (img) return (masks[t.id] = { img, src: 'upload', url }); }
+  const f = CONFIG.files[t.id];
+  if (f) { const img = await loadImg(f); if (img) return (masks[t.id] = { img, src: 'repo' }); }
+  return (masks[t.id] = { img: placeholder(t), src: 'emoji' });
+}
+// большие картинки уменьшаем до 1024 px, прозрачность сохраняется
+async function shrink(file) {
+  const url = URL.createObjectURL(file), img = await loadImg(url); URL.revokeObjectURL(url);
+  if (!img) throw new Error('bad image');
+  const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+  if (k === 1 && file.size < 1.5e6) return file;
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return await new Promise(res => c.toBlob(res, 'image/png'));
+}
+
+/* =====================================================================
+   РАСПОЗНАВАНИЕ (MediaPipe): лицо + 52 оценки выражения, руки по 21 точке
+   ===================================================================== */
+const MP_VERSION = '1.2.3';
+const absUrl = u => new URL(u, location.href).href;
+const MP_SOURCES = (QS.get('mp') ? [QS.get('mp')] : ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VERSION,
+  'https://unpkg.com/@mediapipe/tasks-vision@' + MP_VERSION]).map(absUrl);
+const FACE_MODEL = absUrl(QS.get('face') || 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task');
+const HAND_MODEL = absUrl(QS.get('hand') || 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task');
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const PREFER_CPU = QS.has('cpu') || (IS_IOS && !QS.has('gpu'));
+
+const video = $('mm-video');
+let faceLM = null, handLM = null, delegate = '';
+async function loadModels() {
+  let lastErr;
+  for (const base of MP_SOURCES) {
+    try {
+      const vision = await import(base + '/vision_bundle.mjs');
+      const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
+      const make = d => Promise.all([
+        vision.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: FACE_MODEL, delegate: d }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true }),
+        vision.HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: HAND_MODEL, delegate: d }, runningMode: 'VIDEO', numHands: 2 }),
+      ]);
+      let pair = null;
+      if (!PREFER_CPU) { try { pair = await make('GPU'); delegate = 'GPU'; } catch (e) { console.warn('GPU failed, using CPU', e); } }
+      if (!pair) { pair = await make('CPU'); delegate = 'CPU'; }
+      [faceLM, handLM] = pair; return;
+    } catch (e) { lastErr = e; console.warn('source failed', base, e); }
+  }
+  throw lastErr || new Error('no models');
+}
+
+/* ---------- лицо ---------- */
+const face = { lm: null, at: -1e9, smile: 0, brow: 0, base: null, calib: null };
+function onFace(r, now) {
+  const lm = r.faceLandmarks && r.faceLandmarks[0];
+  if (!lm) return;
+  face.lm = lm; face.at = now;
+  const bs = {};
+  const cats = r.faceBlendshapes && r.faceBlendshapes[0] && r.faceBlendshapes[0].categories || [];
+  for (const c of cats) bs[c.categoryName] = c.score;
+  face.smile = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) / 2;
+  face.brow = Math.max(bs.browInnerUp || 0, ((bs.browOuterUpLeft || 0) + (bs.browOuterUpRight || 0)) / 2);
+  // калибровка: первые ~1,2 с запоминаем «спокойное» лицо, дальше считаем отклонения от него
+  if (!face.base && !face.calib) face.calib = { t0: now, s: [], b: [] };
+  if (face.calib) {
+    face.calib.s.push(face.smile); face.calib.b.push(face.brow);
+    if (now - face.calib.t0 > 1200 && face.calib.s.length >= 8) {
+      const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+      face.base = { smile: med(face.calib.s), brow: med(face.calib.b) }; face.calib = null;
+    }
+  }
+}
+// рука перед лицом может ненадолго закрыть его — маска остаётся на месте ещё секунду
+const faceVisible = now => face.lm && now - face.at < 1000;
+const effSmile = () => face.smile - (face.base ? face.base.smile : 0);
+const effBrow = () => face.brow - (face.base ? face.base.brow : 0);
+
+/* ---------- руки ---------- */
+const hands = { at: -1e9, any: false, up: false, down: false, respect: false, n: 0 };
+const v3 = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0));
+function onHands(r, now) {
+  const L = r.landmarks || [], Wl = r.worldLandmarks || [];
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  let up = false, down = false, respect = false;
+  for (let h = 0; h < L.length; h++) {
+    const lm = L[h], w = Wl[h]; if (!w) continue;
+    // сколько из четырёх пальцев согнуто: кончик близко к костяшке по сравнению с длиной пальца
+    let curled = 0;
+    for (let k = 0; k < 4; k++) {
+      const m = 5 + 4 * k, len = v3(w[m], w[m + 1]) + v3(w[m + 1], w[m + 2]) + v3(w[m + 2], w[m + 3]);
+      if (v3(w[m], w[m + 3]) / (len || 1) < 0.72) curled++;
+    }
+    const palm = v3(w[0], w[9]) || 1;
+    const thumbStraight = v3(w[2], w[4]) / ((v3(w[2], w[3]) + v3(w[3], w[4])) || 1) > 0.85;
+    const thumbFar = v3(w[4], w[5]) / palm > 0.6;
+    const dx = (lm[4].x - lm[2].x) * vw, dy = (lm[4].y - lm[2].y) * vh, d = Math.hypot(dx, dy) || 1;
+    let thumbGesture = false;
+    if (curled >= 3 && thumbStraight && thumbFar) { if (dy / d < -0.6) { up = true; thumbGesture = true; } else if (dy / d > 0.6) { down = true; thumbGesture = true; } }
+    // «Уважение»: кулак, а кисть лежит горизонтально — значит, предплечье выставлено поперёк кадра
+    const hx = (lm[9].x - lm[0].x) * vw, hy = (lm[9].y - lm[0].y) * vh, hl = Math.hypot(hx, hy) || 1;
+    if (curled >= 3 && !thumbGesture && Math.abs(hy) / hl < 0.55) respect = true;
+  }
+  hands.n = L.length; hands.any = L.length > 0; hands.up = up; hands.down = down; hands.respect = respect;
+  if (L.length) hands.at = now;
+}
+
+/* ---------- триггеры с защитой от мигания ---------- */
+const st = {};
+for (const t of TRIGGERS) st[t.id] = { raw: false, since: 0, lastRaw: -1e9, on: false };
+function rawOf(t, now) {
+  const handFresh = now - hands.at < 350, calibrated = !!face.base;   // пока лицо не откалибровано, эмоции не считаем
+  switch (t.id) {
+    case 'thumbUp':   return handFresh && hands.up;
+    case 'thumbDown': return handFresh && hands.down;
+    case 'hand':      return handFresh && hands.respect;
+    case 'smile':     { const thr = thrOf(t); return calibrated && faceVisible(now) && effSmile() > (st.smile.on ? thr * 0.65 : thr); }
+    case 'surprise':  { const thr = thrOf(t); return calibrated && faceVisible(now) && effBrow() > (st.surprise.on ? thr * 0.65 : thr); }
+  }
+  return false;
+}
+function updateTriggers(now) {
+  for (const t of TRIGGERS) {
+    const s = st[t.id], r = isOn(t.id) && rawOf(t, now);
+    if (r) { if (!s.raw) s.since = now; s.lastRaw = now; }
+    s.raw = r;
+    if (!s.on && r && now - s.since > 180) s.on = true;          // включается, если держится ~0,2 с
+    if (s.on && !r && now - s.lastRaw > 350) s.on = false;        // выключается с задержкой
+  }
+  const t = TRIGGERS.find(t => st[t.id].on);
+  return t ? t.id : (isOn('default') ? 'default' : null);
+}
+
+/* =====================================================================
+   ОТРИСОВКА: видео как в зеркале + маска на лице
+   ===================================================================== */
+const canvas = $('mm-canvas'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+}
+addEventListener('resize', resize);
+
+const pose = { x: 0, y: 0, h: 0, a: 0, ready: false };
+let current = null, popAt = 0;
+function faceBox(now) {
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480, s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s;
+  const P = p => [(W - dw) / 2 + (1 - p.x) * dw, (H - dh) / 2 + p.y * dh];
+  const lm = face.lm, top = P(lm[10]), chin = P(lm[152]), eL = P(lm[263]), eR = P(lm[33]);
+  return { x: (top[0] + chin[0]) / 2, y: (top[1] + chin[1]) / 2, h: Math.hypot(chin[0] - top[0], chin[1] - top[1]),
+           a: Math.atan2(eR[1] - eL[1], eR[0] - eL[0]) };
+}
+function drawVideo() {
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
+  const s = Math.max(W / vw, H / vh);
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(-s, s); ctx.drawImage(video, -vw / 2, -vh / 2); ctx.restore();
+}
+function drawMask(now, dt) {
+  if (!faceVisible(now) || !current || !masks[current]) { pose.ready = false; return; }
+  const b = faceBox(now);
+  if (!pose.ready) { Object.assign(pose, b); pose.ready = true; }
+  const k = 1 - Math.exp(-dt * 20);                                   // плавно догоняем лицо — без дрожания
+  pose.x += (b.x - pose.x) * k; pose.y += (b.y - pose.y) * k; pose.h += (b.h - pose.h) * k;
+  let da = b.a - pose.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; pose.a += da * k;
+  const img = masks[current].img, iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const target = pose.h * prefs.size, sc = Math.min(target / ih, target * 1.25 / iw);
+  const pop = 1 + 0.18 * Math.max(0, 1 - (now - popAt) / 220);      // маленький «прыжок» при смене маски
+  ctx.save();
+  ctx.translate(pose.x, pose.y); ctx.rotate(pose.a); ctx.translate(0, prefs.off * pose.h); ctx.scale(pop, pop);
+  ctx.drawImage(img, -iw * sc / 2, -ih * sc / 2, iw * sc, ih * sc);
+  ctx.restore();
+}
+
+/* =====================================================================
+   ГЛАВНЫЙ ЦИКЛ
+   ===================================================================== */
+let lastT = 0, lastVideoTime = -1, flip = 0, faceMs = 0, handMs = 0, dbgAt = 0, chipShown = '';
+const handsNeeded = () => ['thumbUp', 'thumbDown', 'hand'].some(isOn);
+function detect(now) {
+  if (video.readyState < 2 || video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  // лицо и руки по очереди — так телефону легче; лицу достаётся 2 кадра из 3
+  const doHands = handsNeeded() && (++flip % 3 === 0);
+  try {
+    const t0 = performance.now();
+    if (doHands) { onHands(handLM.detectForVideo(video, now), now); handMs = handMs * 0.8 + (performance.now() - t0) * 0.2; }
+    else { onFace(faceLM.detectForVideo(video, now), now); faceMs = faceMs * 0.8 + (performance.now() - t0) * 0.2; }
+  } catch (e) { console.warn(e); }
+}
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
+  detect(now);
+  const want = updateTriggers(now);
+  if (want !== current) { current = want; popAt = now; }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  drawVideo();
+  drawMask(now, dt);
+  // подписи
+  const t = ALL.find(x => x.id === current), chip = faceVisible(now) ? (t ? t.emoji + ' ' + t.name : '') : '';
+  if (chip !== chipShown) { chipShown = chip; $('mm-chip').textContent = chip; $('mm-chip').hidden = !chip; }
+  const hint = !faceVisible(now) ? 'Лицо не видно — посмотри в камеру' : face.calib ? 'Секунду смотри в камеру спокойно…' : '';
+  if ($('mm-hint').textContent !== hint) { $('mm-hint').textContent = hint; $('mm-hint').hidden = !hint; }
+  if (!$('mm-settings').hidden) updateMeters();
+  if (DEBUG && now - dbgAt > 200) {
+    dbgAt = now; $('mm-debug').hidden = false;
+    $('mm-debug').textContent = `${delegate} face ${faceMs.toFixed(0)}ms hands ${handMs.toFixed(0)}ms  cam ${video.videoWidth}x${video.videoHeight}\n` +
+      `smile ${face.smile.toFixed(2)} (eff ${effSmile().toFixed(2)})  brow ${face.brow.toFixed(2)} (eff ${effBrow().toFixed(2)})  base ${face.base ? 'ok' : '…'}\n` +
+      `hands ${hands.n} up ${hands.up} down ${hands.down} respect ${hands.respect}  → ${current}`;
+  }
+}
+
+/* =====================================================================
+   НАСТРОЙКИ МАСОК
+   ===================================================================== */
+function renderRows() {
+  $('mm-rows').innerHTML = ALL.map(t => {
+    const m = masks[t.id], src = !m ? '' : m.src === 'upload' ? 'своя картинка' : m.src === 'repo' ? 'из папки memes' : 'заглушка — загрузи свою';
+    const slider = t.thr != null ? `<div class="slider"><div class="lab"><span>Чувствительность</span><span data-cur="${t.id}"></span></div>
+      <input type="range" min="0.08" max="0.7" step="0.01" value="${(0.78 - thrOf(t)).toFixed(2)}" data-thr="${t.id}">
+      <div class="meter"><i data-meter="${t.id}"></i><b data-mark="${t.id}"></b></div></div>` : '';
+    return `<div class="row" data-row="${t.id}">
+      <div class="head"><span data-thumb="${t.id}"></span>
+        <div><div class="name">${t.emoji} ${t.name}</div><div class="src">${src}</div></div>
+        <div class="acts">
+          <label class="up">Загрузить<input type="file" accept="image/*" data-up="${t.id}"></label>
+          ${m && m.src === 'upload' ? `<button data-del="${t.id}" title="Убрать свою картинку">✕</button>` : ''}
+          <label class="sw" title="${t.id === 'default' ? 'Маска, когда ничего не происходит' : 'Включить триггер'}"><input type="checkbox" data-on="${t.id}" ${isOn(t.id) ? 'checked' : ''}><span></span></label>
+        </div></div>${slider}</div>`;
+  }).join('');
+  for (const t of ALL) {
+    const box = document.querySelector(`[data-thumb="${t.id}"]`), m = masks[t.id]; if (!box || !m) continue;
+    if (m.img instanceof HTMLCanvasElement) { const c = document.createElement('canvas'); c.className = 'thumb'; c.width = c.height = 108;
+      c.getContext('2d').drawImage(m.img, 0, 0, 108, 108); box.replaceWith(c); }
+    else { const i = document.createElement('img'); i.src = m.img.src; box.replaceWith(i); }
+  }
+}
+function updateMeters() {
+  for (const t of TRIGGERS) {
+    const row = document.querySelector(`[data-row="${t.id}"]`); if (row) row.classList.toggle('on', current === t.id);
+    if (t.thr == null) continue;
+    const v = t.id === 'smile' ? effSmile() : effBrow(), thr = thrOf(t);
+    const mt = document.querySelector(`[data-meter="${t.id}"]`), mk = document.querySelector(`[data-mark="${t.id}"]`), cur = document.querySelector(`[data-cur="${t.id}"]`);
+    if (mt) mt.style.width = clamp(v / 0.8, 0, 1) * 100 + '%';
+    if (mk) mk.style.left = clamp(thr / 0.8, 0, 1) * 100 + '%';
+    if (cur) cur.textContent = 'сейчас ' + Math.max(0, v).toFixed(2) + ' · порог ' + thr.toFixed(2);
+  }
+  const d = document.querySelector('[data-row="default"]'); if (d) d.classList.toggle('on', current === 'default');
+}
+$('mm-rows').addEventListener('change', async e => {
+  const el = e.target;
+  if (el.dataset.on) { prefs.on[el.dataset.on] = el.checked; savePrefs(); }
+  if (el.dataset.up && el.files && el.files[0]) {
+    const id = el.dataset.up;
+    try { const blob = await shrink(el.files[0]); await DB.put(id, blob); await loadMask(ALL.find(t => t.id === id)); toast('Картинка сохранена'); }
+    catch (err) { console.warn(err); toast('Не получилось открыть картинку'); }
+    renderRows();
+  }
+});
+$('mm-rows').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.thr) { prefs.thr[el.dataset.thr] = +(0.78 - +el.value).toFixed(2); savePrefs(); }   // правее — чувствительнее (порог ниже)
+});
+$('mm-rows').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const id = b.dataset.del; try { await DB.del(id); } catch (_) {}
+  await loadMask(ALL.find(t => t.id === id)); renderRows();
+});
+function syncSliders() {
+  $('mm-size').value = prefs.size; $('mm-off').value = prefs.off;
+  $('mm-size-v').textContent = '×' + (+prefs.size).toFixed(2); $('mm-off-v').textContent = (prefs.off > 0 ? '+' : '') + (+prefs.off).toFixed(2);
+}
+$('mm-size').oninput = e => { prefs.size = +e.target.value; savePrefs(); syncSliders(); };
+$('mm-off').oninput = e => { prefs.off = +e.target.value; savePrefs(); syncSliders(); };
+$('mm-open').onclick = () => { renderRows(); syncSliders(); $('mm-settings').hidden = false; };
+$('mm-close').onclick = () => { $('mm-settings').hidden = true; };
+$('mm-recal').onclick = () => { face.base = null; face.calib = null; toast('Смотри в камеру спокойно секунду'); };
+
+let toastTimer = 0;
+function toast(t) { $('mm-toast').textContent = t; $('mm-toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('mm-toast').hidden = true; }, 1800); }
+$('mm-shot').onclick = () => {
+  canvas.toBlob(blob => {
+    if (!blob) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meme-mask-' + Date.now() + '.png';
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Снимок сохранён');
+  }, 'image/png');
+};
+
+/* =====================================================================
+   ЗАПУСК
+   ===================================================================== */
+const setStatus = t => { $('mm-status').textContent = t; };
+$('mm-btn-cam').onclick = async () => {
+  $('mm-btn-cam').disabled = true;
+  try {
+    setStatus('Запрашиваю доступ к камере…');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('cam');
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+      .catch(() => { throw new Error('cam'); });
+    video.srcObject = stream; await video.play();
+  } catch (e) { setStatus('Нет доступа к камере. Разреши его в настройках браузера для этого сайта и нажми ещё раз.'); $('mm-btn-cam').disabled = false; return; }
+  setStatus('Загружаю распознавание лица и рук… это несколько секунд.');
+  try {
+    await Promise.all([Promise.race([loadModels(), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 45000))]),
+      ...ALL.map(loadMask)]);
+  } catch (e) { console.warn(e); setStatus('Распознавание не загрузилось. Проверь интернет и нажми ещё раз.'); $('mm-btn-cam').disabled = false; return; }
+  $('mm-start').hidden = true; canvas.hidden = false; $('mm-bar').hidden = false;
+  resize(); requestAnimationFrame(loop);
+};
+
+// для отладки и автотестов
+window.__mm = { get state() { return { current, face: { visible: faceVisible(performance.now()), smile: face.smile, brow: face.brow, base: face.base },
+  hands: { ...hands }, delegate, faceMs, handMs, masks: Object.fromEntries(Object.entries(masks).map(([k, v]) => [k, v.src])) }; } };
+})();
+</script>
+</body>
+</html>
